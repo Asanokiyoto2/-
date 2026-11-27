@@ -25,8 +25,37 @@ public class EnergyShield : MonoBehaviour
     private bool isActive;
 
     public bool IsActive => isActive;
+
     public float CooldownRemaining =>
         Mathf.Max(0f, nextUseTime - Time.time);
+
+    // READYからガード中・再使用待ちまでの進行度
+    public float CooldownProgress
+    {
+        get
+        {
+            if (isActive)
+            {
+                return duration > 0f
+                    ? Mathf.Clamp01(
+                        (shieldEndTime - Time.time) / duration)
+                    : 0f;
+            }
+
+            if (CooldownRemaining <= 0f)
+                return 1f;
+
+            float totalTime = duration + cooldown;
+
+            if (totalTime <= 0f)
+                return 1f;
+
+            return Mathf.Clamp01(
+                1f - CooldownRemaining / totalTime);
+        }
+    }
+
+    public bool IsReady => !isActive && CooldownRemaining <= 0f;
 
     void Awake()
     {
