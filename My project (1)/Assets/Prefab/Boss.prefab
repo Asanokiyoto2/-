@@ -199,7 +199,7 @@ MonoBehaviour:
   spreadAngle: 60
   shockwaveInterval: 7
   shockwaveWarningTime: 1
-  shockwaveRadius: 3.5
+  shockwaveRadius: 7
   shockwaveDamage: 30
   shockwaveVisualDuration: 0.4
   scoreValue: 500

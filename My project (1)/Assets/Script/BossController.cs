@@ -332,26 +332,25 @@ public class BossController : MonoBehaviour
     }
 
 
+
     IEnumerator ShockwaveAttack()
     {
         if (isDead)
             yield break;
 
         Debug.Log("衝撃波：予告開始");
-
         SetBossColor(warningColor);
 
-        // 予告円を表示
+        // 攻撃開始時のボスの位置を記録
         Vector3 center = transform.position;
 
         if (shockwaveLine != null)
         {
-            shockwaveLine.transform.localPosition = Vector3.zero;
             shockwaveLine.startColor = shockwaveWarningColor;
             shockwaveLine.endColor = shockwaveWarningColor;
             shockwaveLine.enabled = true;
 
-            DrawShockwaveCircle(shockwaveRadius);
+            DrawShockwaveCircle(center, shockwaveRadius);
         }
 
         // 回避する時間
@@ -364,15 +363,36 @@ public class BossController : MonoBehaviour
 
         if (player != null && player.currentHP > 0)
         {
-            float distance = Vector2.Distance(
-                center,
-                player.transform.position
-            );
+            Collider2D playerCollider =
+                player.GetComponentInChildren<Collider2D>();
 
-            float hitRadius = shockwaveRadius + 1.5f;
+            float distance;
+
+            if (playerCollider != null)
+            {
+                // プレイヤーの当たり判定までの距離
+                Vector2 closestPoint =
+                    playerCollider.ClosestPoint(center);
+
+                distance = Vector2.Distance(
+                    (Vector2)center,
+                    closestPoint
+                );
+            }
+            else
+            {
+                // Colliderがない場合は中心座標で判定
+                distance = Vector2.Distance(
+                    (Vector2)center,
+                    (Vector2)player.transform.position
+                );
+            }
+
+            float hitRadius = shockwaveRadius;
 
             Debug.Log(
-                $"衝撃波判定：距離={distance:F2}、範囲={hitRadius:F2}"
+                $"衝撃波判定：中心={center}, " +
+                $"距離={distance:F2}, 範囲={hitRadius:F2}"
             );
 
             if (distance <= hitRadius)
@@ -382,6 +402,7 @@ public class BossController : MonoBehaviour
                     : shockwaveDamage;
 
                 player.TakeDamage(damage);
+
                 Debug.Log($"衝撃波命中！ {damage} ダメージ");
             }
             else
@@ -390,11 +411,11 @@ public class BossController : MonoBehaviour
             }
         }
 
-        // 攻撃後の円形エフェクト
         SetBossColor(secondPhaseStarted
             ? phaseTwoColor
             : normalColor);
 
+        // 円形エフェクト
         float elapsed = 0f;
 
         while (elapsed < shockwaveVisualDuration && !isDead)
@@ -407,7 +428,7 @@ public class BossController : MonoBehaviour
                     elapsed / shockwaveVisualDuration
                 );
 
-                DrawShockwaveCircle(radius);
+                DrawShockwaveCircle(center, radius);
             }
 
             elapsed += Time.deltaTime;
@@ -419,14 +440,16 @@ public class BossController : MonoBehaviour
     }
 
 
+
+
     void CreateShockwaveVisual()
     {
         GameObject visual = new GameObject("BossShockwaveVisual");
-        visual.transform.SetParent(transform, false);
-        visual.transform.localPosition = Vector3.zero;
 
+        // ボスの子にはせず、ワールド座標で円を描画する
         shockwaveLine = visual.AddComponent<LineRenderer>();
-        shockwaveLine.useWorldSpace = false;
+
+        shockwaveLine.useWorldSpace = true;
         shockwaveLine.loop = true;
         shockwaveLine.positionCount = 49;
         shockwaveLine.startWidth = 0.12f;
@@ -439,30 +462,33 @@ public class BossController : MonoBehaviour
         if (shader != null)
             shockwaveLine.material = new Material(shader);
 
-        shockwaveLine.startColor = Color.cyan;
-        shockwaveLine.endColor = Color.cyan;
+        shockwaveLine.startColor = shockwaveWarningColor;
+        shockwaveLine.endColor = shockwaveWarningColor;
     }
 
-    void DrawShockwaveCircle(float radius)
+
+
+    void DrawShockwaveCircle(Vector3 center, float radius)
     {
         if (shockwaveLine == null)
             return;
 
-        for (int i = 0; i < shockwaveLine.positionCount; i++)
-        {
-            float angle = i * Mathf.PI * 2f /
-                          shockwaveLine.positionCount;
+        int count = shockwaveLine.positionCount;
 
-            shockwaveLine.SetPosition(
-                i,
-                new Vector3(
-                    Mathf.Cos(angle) * radius,
-                    Mathf.Sin(angle) * radius,
-                    0f
-                )
+        for (int i = 0; i < count; i++)
+        {
+            float angle = i * Mathf.PI * 2f / count;
+
+            Vector3 offset = new Vector3(
+                Mathf.Cos(angle) * radius,
+                Mathf.Sin(angle) * radius,
+                0f
             );
+
+            shockwaveLine.SetPosition(i, center + offset);
         }
     }
+
 
     void SetBossColor(Color color)
     {
